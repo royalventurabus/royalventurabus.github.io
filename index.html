@@ -241,6 +241,17 @@ footer b{color:#fff}
 /* ---------- tombol WA mengambang + pilihan marketing ---------- */
 .fab{position:fixed;right:16px;bottom:16px;z-index:30;display:flex;align-items:center;gap:8px;background:var(--wa);color:#fff;border:0;border-radius:999px;padding:14px 18px;font:700 15px var(--sans);box-shadow:0 10px 26px rgba(31,175,84,.45);cursor:pointer}
 .fab svg{width:24px;height:24px}
+
+/* ---------- tombol jingle ---------- */
+.music{position:fixed;left:16px;bottom:16px;z-index:30;display:flex;align-items:center;gap:9px;height:52px;padding:0 16px;border-radius:999px;background:var(--teal-ink);color:var(--gold);border:1px solid rgba(217,180,90,.55);font:700 14px var(--sans);box-shadow:0 10px 26px rgba(7,31,35,.35);cursor:pointer}
+.music .eq{display:flex;align-items:flex-end;gap:2px;width:16px;height:16px}
+.music .eq i{flex:1;background:currentColor;border-radius:1px;height:30%}
+.music.on .eq i{animation:eq .9s ease-in-out infinite}
+.music.on .eq i:nth-child(2){animation-delay:-.3s}
+.music.on .eq i:nth-child(3){animation-delay:-.6s}
+@keyframes eq{0%,100%{height:25%}50%{height:100%}}
+@media (max-width:420px){.music{width:52px;padding:0;justify-content:center}.music .lbl{display:none}}
+@media (prefers-reduced-motion:reduce){.music.on .eq i{animation:none;height:70%}}
 .sheet-bg{position:fixed;inset:0;z-index:40;background:rgba(3,20,22,.55);display:none}
 .sheet-bg.on{display:block}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--bg);border-radius:20px 20px 0 0;padding:20px 16px 24px;transform:translateY(105%);transition:transform .25s ease;max-width:520px;margin:0 auto}
@@ -641,6 +652,12 @@ footer b{color:#fff}
   </div>
 </footer>
 
+<!-- jingle Royal Ventura 18: mulai saat pengunjung pertama kali menyentuh halaman -->
+<audio id="jingle" src="assets/jingle-rv18.mp3" preload="none" loop></audio>
+<button class="music" id="musicBtn" type="button" aria-pressed="false" aria-label="Putar jingle Royal Ventura 18">
+  <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="lbl">Putar jingle</span>
+</button>
+
 <!-- tombol WA mengambang -->
 <button class="fab" type="button" data-sheet data-cta="fab-wa" aria-label="Chat WhatsApp untuk pesan bus"><svg><use href="#i-wa"/></svg>Pesan Bus</button>
 
@@ -809,6 +826,50 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   lbClose();
   openSheet(false);
+});
+
+/* ---------- jingle ----------
+   Browser melarang suara otomatis sebelum pengunjung berinteraksi,
+   jadi jingle mulai di sentuhan/klik/tombol keyboard pertama.
+   Kalau pengunjung pernah mematikannya, tidak diputar otomatis lagi. */
+const jingle = document.getElementById('jingle');
+const musicBtn = document.getElementById('musicBtn');
+const JKEY = 'rv18-jingle-off';
+const VOL = 0.35;
+function jingleOff() { try { return localStorage.getItem(JKEY) === '1'; } catch { return false; } }
+function setJingleOff(v) { try { v ? localStorage.setItem(JKEY, '1') : localStorage.removeItem(JKEY); } catch {} }
+function musicUI(on) {
+  musicBtn.classList.toggle('on', on);
+  musicBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  musicBtn.setAttribute('aria-label', on ? 'Jeda jingle' : 'Putar jingle Royal Ventura 18');
+  musicBtn.querySelector('.lbl').textContent = on ? 'Jeda jingle' : 'Putar jingle';
+}
+function playJingle() {
+  jingle.volume = 0;
+  return jingle.play().then(() => {
+    musicUI(true);
+    // naik pelan-pelan biar nggak kaget
+    const t = setInterval(() => { jingle.volume = Math.min(VOL, jingle.volume + 0.035); if (jingle.volume >= VOL) clearInterval(t); }, 80);
+  }).catch(() => musicUI(false));
+}
+function pauseJingle() { jingle.pause(); musicUI(false); }
+
+musicBtn.addEventListener('click', () => {
+  if (jingle.paused) { setJingleOff(false); playJingle(); track('jingle-on'); }
+  else { setJingleOff(true); pauseJingle(); track('jingle-off'); }
+});
+function firstTouch(e) {
+  ['pointerdown', 'keydown'].forEach((ev) => document.removeEventListener(ev, firstTouch, true));
+  if (e.target.closest && e.target.closest('#musicBtn')) return; // tombolnya sendiri sudah mengurus
+  if (!jingleOff() && jingle.paused) playJingle();
+}
+['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, firstTouch, true));
+
+// jeda saat tab ditinggal (misalnya pindah ke WhatsApp), lanjut lagi saat kembali
+let resumeJingle = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { resumeJingle = !jingle.paused; if (resumeJingle) pauseJingle(); }
+  else if (resumeJingle) { resumeJingle = false; playJingle(); }
 });
 
 document.getElementById('yr').textContent = new Date().getFullYear();
